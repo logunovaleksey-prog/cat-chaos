@@ -1,0 +1,80 @@
+// Построение геометрии. Метры, Y вверх. Каждая гладкая поверхность получает свою «выкройку» (chart) для карты света.
+'use strict';
+const PI=Math.PI,TAU=PI*2,cl=(x,a=0,b=1)=>x<a?a:x>b?b:x,mix=(a,b,t)=>a+(b-a)*t,sst=(a,b,x)=>{x=cl((x-a)/(b-a));return x*x*(3-2*x)};
+let _s=1;const seed=s=>{_s=(s*2654435761)>>>0||1},rnd=(a=1,b)=>{_s=(Math.imul(_s,1664525)+1013904223)>>>0;let q=_s;q^=q>>>15;q=Math.imul(q,0x2c1b3c6d)>>>0;q^=q>>>12;const r=(q>>>0)/4294967296;return b===undefined?r*a:a+(b-a)*r},pick=a=>a[rnd(a.length)|0];
+const V={add:(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub:(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],mul:(a,s)=>[a[0]*s,a[1]*s,a[2]*s],dot:(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],
+ len:a=>Math.hypot(a[0],a[1],a[2]),norm:a=>{const l=Math.hypot(a[0],a[1],a[2])||1;return[a[0]/l,a[1]/l,a[2]/l]},mix:(a,b,t)=>[mix(a[0],b[0],t),mix(a[1],b[1],t),mix(a[2],b[2],t)],mad:(a,b,s)=>[a[0]+b[0]*s,a[1]+b[1]*s,a[2]+b[2]*s],dist:(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])};
+const Q={mul:(a,b)=>[a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0],a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3],a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]],axis:(x,y,z,a)=>{const s=Math.sin(a/2);return[x*s,y*s,z*s,Math.cos(a/2)]},eul:(x,y,z)=>Q.mul(Q.axis(0,1,0,y),Q.mul(Q.axis(1,0,0,x),Q.axis(0,0,1,z))),norm:q=>{const l=Math.hypot(...q)||1;return q.map(v=>v/l)},
+ rot:(q,v)=>{const[x,y,z,w]=q,t=[2*(y*v[2]-z*v[1]),2*(z*v[0]-x*v[2]),2*(x*v[1]-y*v[0])];return[v[0]+w*t[0]+y*t[2]-z*t[1],v[1]+w*t[1]+z*t[0]-x*t[2],v[2]+w*t[2]+x*t[1]-y*t[0]]}};
+const qFrom=d=>{d=V.norm(d);if(d[1]>.99999)return[0,0,0,1];if(d[1]<-.99999)return[1,0,0,0];const c=V.cross([0,1,0],d);return Q.norm([c[0],c[1],c[2],1+d[1]])};
+const M4={trs:(p,q,s=1)=>{const[x,y,z,w]=q,S=typeof s==='number'?[s,s,s]:s;return[(1-2*(y*y+z*z))*S[0],2*(x*y+z*w)*S[0],2*(x*z-y*w)*S[0],0,2*(x*y-z*w)*S[1],(1-2*(x*x+z*z))*S[1],2*(y*z+x*w)*S[1],0,2*(x*z+y*w)*S[2],2*(y*z-x*w)*S[2],(1-2*(x*x+y*y))*S[2],0,p[0],p[1],p[2],1]},
+ mul:(a,b)=>{const o=new Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o},pt:(m,v)=>[m[0]*v[0]+m[4]*v[1]+m[8]*v[2]+m[12],m[1]*v[0]+m[5]*v[1]+m[9]*v[2]+m[13],m[2]*v[0]+m[6]*v[1]+m[10]*v[2]+m[14]],dir:(m,v)=>[m[0]*v[0]+m[4]*v[1]+m[8]*v[2],m[1]*v[0]+m[5]*v[1]+m[9]*v[2],m[2]*v[0]+m[6]*v[1]+m[10]*v[2]]};
+const lin=c=>c<=.04045?c/12.92:Math.pow((c+.055)/1.055,2.4),hex=h=>[1,3,5].map(i=>lin(parseInt(h.substr(i,2),16)/255));
+function earcut(P){const I=P.map((_,i)=>i),T=[];const cr=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);let g=0;while(I.length>3&&g++<2000){let ok=false;for(let k=0;k<I.length;k++){const a=I[(k+I.length-1)%I.length],b=I[k],c=I[(k+1)%I.length];if(cr(P[a],P[b],P[c])<=1e-12)continue;if(I.some(j=>j!==a&&j!==b&&j!==c&&cr(P[a],P[b],P[j])>=0&&cr(P[b],P[c],P[j])>=0&&cr(P[c],P[a],P[j])>=0))continue;T.push([a,b,c]);I.splice(k,1);ok=true;break}if(!ok)break}if(I.length===3)T.push(I);return T}
+const FACE={'x-':0,'x+':1,'y-':2,'y+':3,'z-':4,'z+':5};
+class Geo{
+ constructor(){this.p=[];this.n=[];this.u=[];this.l=[];this.m=[];this.c=[];this.ch=[];this.w=[];this.i=[];this.charts=[];this.T=null;this.st=[];this.tc=[1,1,1];this.dens=24;this.vl=false;this.cols=[];this.wt=0;this.marks=[]}
+ at(x,y,z,rx=0,ry=0,rz=0,s=1,f){const t=M4.trs([x,y,z],Q.eul(rx,ry,rz),s);this.st.push(this.T);this.T=this.T?M4.mul(this.T,t):t;if(typeof rx==='function')throw Error('at');if(f){f(this);this.T=this.st.pop()}return this}
+ // красим последующие примитивы: цвет в sRGB hex или число яркости
+ tint(c){this.tc=typeof c==='string'?hex(c):typeof c==='number'?[c,c,c]:c;return this}
+ with(o,f){const s=[this.tc,this.dens,this.vl,this.wt];if(o.c!==undefined)this.tint(o.c);if(o.d!==undefined)this.dens=o.d;if(o.vl!==undefined)this.vl=o.vl;if(o.w!==undefined)this.wt=o.w;f(this);[this.tc,this.dens,this.vl,this.wt]=s;return this}
+ chart(w,h,k=1){if(this.vl)return-1;const s=this.T?Math.cbrt(Math.abs(det3(this.T))):1;this.charts.push([Math.round(Math.max(1e-3,w*s)*1e4)/1e4,Math.round(Math.max(1e-3,h*s)*1e4)/1e4,this.dens*k]);return this.charts.length-1}
+ v(p,n,u,m,ch,lx,ly){if(this.T){p=M4.pt(this.T,p);n=V.norm(M4.dir(this.T,n))}this.p.push(p[0],p[1],p[2]);this.n.push(n[0],n[1],n[2]);this.u.push(u[0],u[1]);this.m.push(m);this.c.push(this.tc[0],this.tc[1],this.tc[2]);this.ch.push(ch);this.l.push(lx,ly);this.w.push(this.wt);return this.m.length-1}
+ tri(a,b,c){this.i.push(a,b,c)}
+ quad(a,b,c,d){this.i.push(a,b,c,a,c,d)}
+ // коллайдер в локальных координатах; f — свойства
+ col(x0,x1,y0,y1,z0,z1,f={}){const c=[(x0+x1)/2,(y0+y1)/2,(z0+z1)/2],h=[Math.abs(x1-x0)/2,Math.abs(y1-y0)/2,Math.abs(z1-z0)/2],T=this.T||M4.trs([0,0,0],[0,0,0,1]);const ax=[0,1,2].map(i=>M4.dir(T,[i===0?1:0,i===1?1:0,i===2?1:0])),s=ax.map(V.len);this.cols.push({p:M4.pt(T,c),h:h.map((v,i)=>v*s[i]),x:V.mul(ax[0],1/s[0]),y:V.mul(ax[1],1/s[1]),z:V.mul(ax[2],1/s[2]),...f});return this}
+ mark(k,x,y,z,o={}){const T=this.T||M4.trs([0,0,0],[0,0,0,1]),d=M4.dir(T,[0,0,1]);this.marks.push({k,p:M4.pt(T,[x,y,z]),ry:Math.atan2(d[0],d[2]),...o});return this}
+ // брус со скруглёнными рёбрами. o.g — волокна вдоль оси; o.skip — невидимые грани 'x- y+ …'; o.cell — [u0,v0,u1,v1] в атласе; o.c — с коллайдером
+ b(m,x0,x1,y0,y1,z0,z1,r=.003,o={}){
+  if(x1<x0)[x0,x1]=[x1,x0];if(y1<y0)[y0,y1]=[y1,y0];if(z1<z0)[z0,z1]=[z1,z0];if(o.c)this.col(x0,x1,y0,y1,z0,z1,o.c===true?{}:o.c);
+  const lo=[x0,y0,z0],hi=[x1,y1,z1],sz=[x1-x0,y1-y0,z1-z0];r=Math.min(r,sz[0]*.45,sz[1]*.45,sz[2]*.45);const ou=o.fx?0:rnd(3),ov=o.fx?0:rnd(3),g=o.g||(Geo.up&&Geo.up.has(m)?'y':sz[0]>=sz[1]&&sz[0]>=sz[2]?'x':sz[1]>=sz[2]?'y':'z'),gi=g==='x'?0:g==='y'?1:2,skip=new Set((o.skip||'').split(' ').filter(Boolean).map(k=>FACE[k]));
+  const F=[];
+  for(let ax=0;ax<3;ax++)for(let s=0;s<2;s++){const id=ax*2+s;if(skip.has(id)){F[id]=null;continue}
+   const a1=(ax+1)%3,a2=(ax+2)%3,n=[0,0,0];n[ax]=s?1:-1;const w=sz[a1],h=sz[a2],ch=this.chart(w,h,o.k||1),q=[],E={ch,a1,a2,ax,s,n,w,h,id,uv:null};
+   const uv=p=>{if(o.cell&&(o.face===undefined||o.face===id)){let U=(p[ax===0?2:0]-lo[ax===0?2:0])/sz[ax===0?2:0],W=ax===1?(p[2]-lo[2])/sz[2]:1-(p[1]-lo[1])/sz[1];if((ax===0&&s)||(ax===2&&!s))U=1-U;if(o.rot)[U,W]=[W,1-U];const c=o.cell;return[mix(c[0],c[2],U),mix(c[1],c[3],W)]}
+     if(o.cell)return[o.cell[0]+.002,o.cell[1]+.002];if(o.uv){const w3=[(p[0]-x0)/sz[0],(p[1]-y0)/sz[1],(p[2]-z0)/sz[2]];return ax===1?[w3[0]*o.uv[0],w3[2]*o.uv[1]]:ax===0?[w3[2]*o.uv[0],w3[1]*o.uv[1]]:[w3[0]*o.uv[0],w3[1]*o.uv[1]]}
+     let ga=gi,ta;if(ax===gi){ga=a1;ta=a2}else ta=3-ax-gi;return[p[ta]+ou+ax*.37+s*.61,p[ga]+ov]};E.uv=uv;
+   E.vert=(p,nn)=>this.v(p,nn||n,uv(p),m,ch,p[a1]-lo[a1],p[a2]-lo[a2]);
+   for(const[e,f]of[[0,0],[1,0],[1,1],[0,1]]){const p=[0,0,0];p[ax]=s?hi[ax]:lo[ax];p[a1]=e?hi[a1]-r:lo[a1]+r;p[a2]=f?hi[a2]-r:lo[a2]+r;q.push(E.vert(p))}
+   if(s)this.quad(q[0],q[1],q[2],q[3]);else this.quad(q[0],q[3],q[2],q[1]);F[id]=E}
+  if(r>1e-5){ // рёбра и углы: собственные вершины, освещение берут с большей грани
+   const P=(ax,c)=>{const p=[0,0,0];for(let k=0;k<3;k++)p[k]=k===ax?(c[k]?hi[k]:lo[k]):(c[k]?hi[k]-r:lo[k]+r);return p};
+   for(let ax=0;ax<3;ax++){const a1=(ax+1)%3,a2=(ax+2)%3;for(let s=0;s<2;s++)for(let t=0;t<2;t++){const A=F[a1*2+s],B=F[a2*2+t];if(!A||!B)continue;const M=A.w*A.h>=B.w*B.h?A:B;const c0=[0,0,0],c1=[0,0,0];c0[a1]=c1[a1]=s;c0[a2]=c1[a2]=t;c1[ax]=1;const na=A.n,nb=B.n;const pA0=P(a1,c0),pA1=P(a1,c1),pB1=P(a2,c1),pB0=P(a2,c0);const a=M.vert(pA0,na),b=M.vert(pA1,na),c=M.vert(pB1,nb),d=M.vert(pB0,nb);if(s===t)this.quad(a,d,c,b);else this.quad(a,b,c,d)}}
+   for(let x=0;x<2;x++)for(let y=0;y<2;y++)for(let z=0;z<2;z++){const f=[F[x],F[2+y],F[4+z]];if(!f[0]||!f[1]||!f[2])continue;const M=f.reduce((q,e)=>e.w*e.h>q.w*q.h?e:q),c=[x,y,z];const a=M.vert(P(0,c),f[0].n),b=M.vert(P(1,c),f[1].n),d=M.vert(P(2,c),f[2].n);if((x+y+z)%2)this.tri(a,b,d);else this.tri(a,d,b)}}
+  return this}
+ // поверхность f(u,v)→[x,y,z]; cu — замкнута по u; two — двусторонняя
+ grid(m,nu,nv,f,o={}){const P=[],W=nu+1;for(let j=0;j<=nv;j++)for(let i=0;i<=nu;i++)P.push(f(i/nu,j/nv,i,j));
+  let lw=0,lh=0;for(let j=0;j<=nv;j++){let a=0;for(let i=0;i<nu;i++)a+=V.dist(P[j*W+i],P[j*W+i+1]);lw=Math.max(lw,a)}for(let i=0;i<=nu;i++){let a=0;for(let j=0;j<nv;j++)a+=V.dist(P[j*W+i],P[(j+1)*W+i]);lh=Math.max(lh,a)}
+  const su=o.su||lw,sv=o.sv||lh;const N=P.map((p,k)=>{const i=k%W,j=(k/W)|0;let l=P[j*W+(i?i-1:o.cu?nu-1:0)],r=P[j*W+(i<nu?i+1:o.cu?1:nu)],d=P[(j?j-1:0)*W+i],t=P[(j<nv?j+1:nv)*W+i];let n=V.cross(V.sub(r,l),V.sub(t,d));if(V.len(n)<1e-10){const q=j?-1:1,p2=P[(j+q)*W+i],p3=P[(j+q)*W+(i+Math.max(1,nu>>2))%W];n=V.mul(V.cross(V.sub(p2,p),V.sub(p3,p)),-q);if(V.len(n)<1e-13)n=[0,q>0?-1:1,0]}n=V.norm(n);return o.flip?V.mul(n,-1):n});
+  if(o.sm)for(let q=0;q<o.sm;q++){}
+  for(let s=0;s<(o.two?2:1);s++){const ch=this.chart(lw,lh,o.k||1),b0=this.m.length;P.forEach((p,k)=>{const i=k%W,j=(k/W)|0;if(o.w)this.wt=o.w(i/nu,j/nv);if(o.tint)this.tint(o.tint(i/nu,j/nv,p));this.v(p,s?V.mul(N[k],-1):N[k],o.uf?o.uf(i/nu,j/nv):[i/nu*su+(o.ou||0),j/nv*sv+(o.ov||0)],m,ch,i/nu*lw,j/nv*lh)});
+   for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){const a=b0+j*W+i,b=a+1,c=a+W+1,d=a+W;if(!!o.flip!==!!s)this.quad(a,d,c,b);else this.quad(a,b,c,d)}}
+  return this}
+ lathe(m,prof,seg=20,o={}){let q=[prof[0]];for(let i=1;i<prof.length;i++){const a=prof[i-1],b=prof[i],c=prof[i+1];q.push(b);if(c){let d=Math.abs(Math.atan2(b[1]-a[1],b[0]-a[0])-Math.atan2(c[1]-b[1],c[0]-b[0]));if(d>PI)d=TAU-d;if(d>.75&&(a[0]!==b[0]||a[1]!==b[1])&&(c[0]!==b[0]||c[1]!==b[1]))q.push(b)}}prof=q;const n=prof.length-1;let L=0;const ls=prof.map((p,i)=>i?L+=Math.hypot(p[0]-prof[i-1][0],p[1]-prof[i-1][1]):0);const w=2*PI*Math.max(...prof.map(p=>p[0]));
+  return this.grid(m,seg,n,(u,v)=>{const p=prof[Math.round(v*n)],a=-u*TAU;return[Math.cos(a)*p[0],p[1],Math.sin(a)*p[0]]},{cu:1,su:o.su||w,sv:o.sv||L,uf:(u,v)=>[u*(o.su||w)+(o.ou||0),ls[Math.round(v*n)]/L*(o.sv||L)+(o.ov||0)],...o,...(o.uf?{uf:o.uf}:{})})}
+ cyl(m,x,y0,y1,z,r0,r1=r0,seg=14,bv=.002,o={}){const h=y1-y0;bv=Math.min(bv,h*.4,r0*.5,r1*.5||9);this.at(x,y0,z,0,0,0,1,()=>this.lathe(m,[...(o.nb?[]:[[0,0],[r0-bv,0]]),[r0,bv],[r1,h-bv],...(o.nt?[]:[[Math.max(0,r1-bv),h],[0,h]])],seg,o));if(o.c)this.col(x-r0*.88,x+r0*.88,y0,y1,z-r0*.88,z+r0*.88,o.c===true?{}:o.c);return this}
+ cylT(m,a,b,r,seg=10,o={}){const d=V.sub(b,a),l=V.len(d),t=M4.trs(a,qFrom(d));this.st.push(this.T);this.T=this.T?M4.mul(this.T,t):t;this.cyl(m,0,0,l,0,r,o.r1||r,seg,Math.min(.002,r*.3),o);this.T=this.st.pop();return this}
+ tube(m,pts,r,seg=8,smooth=6,o={}){let P=pts;if(smooth>1&&pts.length>2){P=[];for(let i=0;i<pts.length-1;i++){const a=pts[Math.max(0,i-1)],b=pts[i],c=pts[i+1],d=pts[Math.min(pts.length-1,i+2)];for(let k=0;k<smooth;k++){const t=k/smooth,t2=t*t,t3=t2*t;P.push([0,1,2].map(q=>.5*(2*b[q]+(c[q]-a[q])*t+(2*a[q]-5*b[q]+4*c[q]-d[q])*t2+(3*b[q]-a[q]-3*c[q]+d[q])*t3)))}}P.push(pts[pts.length-1])}
+  const n=P.length-1;let up=[0,1,0],L=0;const F=P.map((p,i)=>{if(i)L+=V.dist(p,P[i-1]);const t=V.norm(V.sub(P[Math.min(n,i+1)],P[Math.max(0,i-1)]));if(Math.abs(V.dot(t,up))>.95)up=Math.abs(t[0])<.8?[1,0,0]:[0,0,1];const x=V.norm(V.cross(t,up));up=V.norm(V.cross(x,t));return[p,x,up]});
+  const R=typeof r==='function'?r:()=>r;this.grid(m,seg,n,(u,v)=>{const k=Math.round(v*n),[p,x,y]=F[k],a=-u*TAU,q=R(k/n);return V.add(p,V.add(V.mul(x,Math.cos(a)*q),V.mul(y,Math.sin(a)*q)))},{cu:1,su:TAU*R(.5),sv:L,...o});
+  if(o.cap)for(const e of[0,n]){const[p,x,y]=F[e],q=R(e/n),ch=this.chart(q*2,q*2),nn=V.mul(V.cross(x,y),e?-1:1),c=this.v(p,nn,[q,q],m,ch,q,q),ids=[];for(let k=0;k<seg;k++){const a=-k/seg*TAU;ids.push(this.v(V.add(p,V.add(V.mul(x,Math.cos(a)*q),V.mul(y,Math.sin(a)*q))),nn,[q+Math.cos(a)*q,q+Math.sin(a)*q],m,ch,q+Math.cos(a)*q,q+Math.sin(a)*q))}for(let k=0;k<seg;k++)e?this.tri(c,ids[k],ids[(k+1)%seg]):this.tri(c,ids[(k+1)%seg],ids[k])}return this}
+ sph(m,x,y,z,rx,ry=rx,rz=rx,seg=18,o={}){return this.grid(m,seg,o.nv||Math.max(6,seg*.6|0),(u,v)=>{const a=-u*TAU,b=(v-.5)*PI,c=Math.cos(b);return[x+Math.cos(a)*c*rx,y+Math.sin(b)*ry,z+Math.sin(a)*c*rz]},{cu:1,su:TAU*rx,sv:PI*ry,...o})}
+ tor(m,R,r,s1=28,s2=8,a0=0,a1=TAU,o={}){return this.grid(m,s2,s1,(u,v)=>{const a=a0+v*(a1-a0),b=u*TAU,q=R+Math.cos(b)*r;return[Math.cos(a)*q,Math.sin(a)*q,Math.sin(b)*r]},{cu:1,su:TAU*r,sv:R*(a1-a0),...o})}
+ // мягкая подушка-суперэллипсоид со складками
+ soft(m,x,y,z,w,h,d,o={}){const e=o.e||.35,sg=o.seg||20,pw=(a,p)=>Math.sign(a)*Math.pow(Math.abs(a),p),wr=o.wr||0,A=rnd(9),B=rnd(9);return this.grid(m,sg,o.nv||(sg*.6|0),(u,v)=>{const a=-u*TAU,b=(v-.5)*PI,c=pw(Math.cos(b),o.ev||.6);let px=pw(Math.cos(a),e)*c*w/2,pz=pw(Math.sin(a),e)*c*d/2;let f=0;if(wr)f=(Math.sin(px*31+pz*17+A)*Math.cos(pz*29-px*9+B)+.6*Math.sin(px*67-pz*51+B))*wr;const dn=o.dent?o.dent*Math.exp(-((px/w)**2+(pz/d)**2)*14)*(v>.5?1:0):0;return[x+px,y+pw(Math.sin(b),o.ev||.6)*h/2+f*(v>.3?1:.2)-dn,z+pz]},{cu:1,su:w*2+d*2,sv:h*2+d,ou:rnd(1),ov:rnd(1),...o})}
+ // выдавленный многоугольник в плоскости XY, толщина по Z
+ ext(m,pts,z0,z1,o={}){const n=pts.length;let A=0;pts.forEach((p,i)=>{const q=pts[(i+1)%n];A+=p[0]*q[1]-q[0]*p[1]});if(A<0)pts=[...pts].reverse();const T=earcut(pts),xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),x0=Math.min(...xs),y0=Math.min(...ys),w=Math.max(...xs)-x0,h=Math.max(...ys)-y0;
+  for(let s=0;s<2;s++){if(o.one&&s!==o.one-1)continue;const ch=this.chart(w,h,o.k||1),b=this.m.length;for(const p of pts)this.v([p[0],p[1],s?z1:z0],[0,0,s?1:-1],o.uf?o.uf(p,s):[p[0],p[1]],m,ch,p[0]-x0,p[1]-y0);for(const t of T)s?this.tri(b+t[0],b+t[1],b+t[2]):this.tri(b+t[0],b+t[2],b+t[1])}
+  if(o.noSide)return this;let L=0;const D=pts.map((p,i)=>V.dist([...p,0],[...pts[(i+1)%n],0])),TL=D.reduce((a,b)=>a+b,0),ch=this.chart(TL,z1-z0,o.k||1);const nr=pts.map((p,i)=>{const q=pts[(i+1)%n];return V.norm([q[1]-p[1],p[0]-q[0],0])});
+  for(let i=0;i<n;i++){const p=pts[i],q=pts[(i+1)%n];let na=nr[i],nb=nr[i];if(o.sm){const pr=nr[(i+n-1)%n],nx=nr[(i+1)%n];if(V.dot(pr,nr[i])>o.sm)na=V.norm(V.add(pr,nr[i]));if(V.dot(nx,nr[i])>o.sm)nb=V.norm(V.add(nx,nr[i]))}const uv=(l,z)=>o.uf?o.uf(l?q:p,1):[z,L+(l?D[i]:0)];const a=this.v([p[0],p[1],z0],na,uv(0,z0),o.ms===undefined?m:o.ms,ch,L,0),b=this.v([q[0],q[1],z0],nb,uv(1,z0),o.ms===undefined?m:o.ms,ch,L+D[i],0),c=this.v([q[0],q[1],z1],nb,uv(1,z1),o.ms===undefined?m:o.ms,ch,L+D[i],z1-z0),d=this.v([p[0],p[1],z1],na,uv(0,z1),o.ms===undefined?m:o.ms,ch,L,z1-z0);this.quad(a,b,c,d);L+=D[i]}return this}
+ // плоская карточка: центр, ширина, высота; смотрит в +z; cell — ячейка атласа
+ card(m,x,y,z,w,h,cell,o={}){return this.grid(m,o.nu||1,o.nv||1,(u,v)=>{const X=(u-.5)*w,Y=(v-.5)*h;return[x+X,y+Y,z+(o.bend?o.bend*X*X:0)]},{two:o.two,uf:cell?(u,v)=>[mix(cell[0],cell[2],u),mix(cell[3],cell[1],v)]:undefined,k:o.k})}
+ // лист: изогнутая полоса
+ leaf(m,a,l,w,y0=0,o={}){const c=Math.cos(a),s=Math.sin(a),up=o.up??.6,dr=o.dr??.4,nv=o.nv||6;return this.grid(m,2,nv,(u,v)=>{const W=w*Math.sin(Math.min(1,v*(o.tip||1.0)+.05)*PI*.97)*(u-.5)*2,h=y0+l*(up*v-dr*v*v),r=(o.r0||0)+l*v*(1-up*.5);return[c*r-s*W,h-Math.abs(W)*(o.fold??.3),s*r+c*W]},{two:o.two??1,su:w*2,sv:l,w:o.wind?(u,v)=>v*v:undefined})}
+ bounds(){const a=[9e9,9e9,9e9],b=[-9e9,-9e9,-9e9];for(let i=0;i<this.p.length;i++){const k=i%3,v=this.p[i];if(v<a[k])a[k]=v;if(v>b[k])b[k]=v}return[a,b]}
+ // добавить другую геометрию с преобразованием
+ put(g,T){const b=this.m.length,cb=this.charts.length;for(const c of g.charts)this.charts.push(c);for(let i=0;i<g.m.length;i++){let p=[g.p[i*3],g.p[i*3+1],g.p[i*3+2]],n=[g.n[i*3],g.n[i*3+1],g.n[i*3+2]];if(T){p=M4.pt(T,p);n=V.norm(M4.dir(T,n))}this.p.push(...p);this.n.push(...n);this.u.push(g.u[i*2],g.u[i*2+1]);this.l.push(g.l[i*2],g.l[i*2+1]);this.m.push(g.m[i]);this.c.push(g.c[i*3],g.c[i*3+1],g.c[i*3+2]);this.w.push(g.w[i]);this.ch.push(g.ch[i]<0?-1:g.ch[i]+cb)}for(const k of g.i)this.i.push(k+b);return this}
+}
+const det3=T=>T[0]*(T[5]*T[10]-T[6]*T[9])-T[4]*(T[1]*T[10]-T[2]*T[9])+T[8]*(T[1]*T[6]-T[2]*T[5]);
+module.exports={PI,TAU,cl,mix,sst,seed,rnd,pick,V,Q,M4,lin,hex,earcut,qFrom,Geo};

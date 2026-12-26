@@ -1,0 +1,16 @@
+// Комната целиком: пол, потолок, стены с проёмами, плинтусы, коллайдеры
+'use strict';
+const{P}=require('./props.js'),{m}=require('./mats.js');
+// doors/wins по сторонам n (z0), s (z1), w (x0), e (x1): [a0,a1,y0,y1]
+function room(L,z,x0,x1,z0,z1,H,o){const S={n:['x',z0,x0,x1,1],s:['x',z1,x0,x1,-1],w:['z',x0,z0,z1,1],e:['z',x1,z0,z1,-1]};
+ L.add(P.plane(o.floor||m.lam,x0,x1,z0,z1,0,1,{rot:o.frot}),0,0,0,0,{z,big:'f',d:o.fd||30});L.add(P.plane(o.ceil||m.plaster,x0,x1,z0,z1,H,-1),0,0,0,0,{z,big:'c',d:16});
+ for(const k in S){const[ax,c,a0,a1,dir]=S[k],holes=(o[k]||[]),w=o.walls?.[k]||o.wall||m.plaster;if(o.skip?.includes(k))continue;const wc=o.wc?.[k]??o.wcol;if(o.half){L.add(P.wall(o.half.m,ax,c,a0,a1,0,o.half.h,dir,holes),0,0,0,0,{z,big:'w'+k,d:26,c:o.half.c});L.add(P.wall(w,ax,c,a0,a1,o.half.h,H,dir,holes),0,0,0,0,{z,big:'w'+k,d:24,c:wc})}else L.add(P.wall(w,ax,c,a0,a1,0,H,dir,holes),0,0,0,0,{z,big:'w'+k,d:26,c:wc});
+  if(!o.noPl)L.add(P.plinth(ax,c,a0,a1,dir,holes.filter(h=>h[2]<.05).map(h=>[h[0]-.06,h[1]+.06])),0,0,0,0,{z,big:'w'+k,d:18});if(o.cor)L.add(P.cornice(ax,c,a0,a1,dir,H),0,0,0,0,{z,big:'w'+k,d:14})}
+ L.cols.push({p:[(x0+x1)/2,-.25,(z0+z1)/2],h:[(x1-x0)/2+.2,.25,(z1-z0)/2+.2],x:[1,0,0],y:[0,1,0],z:[0,0,1],floor:1,mat:o.snd||'wood'});L.cols.push({p:[(x0+x1)/2,H+.2,(z0+z1)/2],h:[(x1-x0)/2+.2,.2,(z1-z0)/2+.2],x:[1,0,0],y:[0,1,0],z:[0,0,1],wall:1,ceil:1})}
+// стена-коллайдер вдоль оси между c0 и c1, с проёмами; откосы для проёмов
+function wallC(L,ax,c0,c1,a0,a1,H,holes=[],o={}){const pts=[...new Set([a0,a1,...holes.flatMap(h=>[h[0],h[1]])])].sort((a,b)=>a-b);const put=(p,q,y0,y1)=>{if(q-p<.01||y1-y0<.01)return;const c=(c0+c1)/2,h=(c1-c0)/2;const e=ax==='x'?{p:[(p+q)/2,(y0+y1)/2,c],h:[(q-p)/2,(y1-y0)/2,h]}:{p:[c,(y0+y1)/2,(p+q)/2],h:[h,(y1-y0)/2,(q-p)/2]};L.cols.push({...e,x:[1,0,0],y:[0,1,0],z:[0,0,1],wall:1})};
+ for(let i=0;i<pts.length-1;i++){const p=pts[i],q=pts[i+1],mid=(p+q)/2,hs=holes.filter(h=>h[0]<mid&&h[1]>mid);if(!hs.length)put(p,q,-.5,H);else{let y=-.5;for(const h of hs.sort((a,b)=>a[2]-b[2])){put(p,q,y,h[2]>.02?h[2]:-.5);y=h[3]}put(p,q,y,H)}}
+ if(o.jamb)for(const h of holes){const g=require('./mats.js').m;const[p,q,y0,y1]=h;const f=(ax2,c,a,b,s,t,dir)=>P.wall(o.jamb,ax2,c,a,b,s,t,dir);const pr=[];pr.push([ax==='x'?'z':'x',p,c0,c1,y0,y1,1],[ax==='x'?'z':'x',q,c0,c1,y0,y1,-1]);for(const r of pr)L.add(f(...r),0,0,0,0,{z:o.z,big:'j',d:16});if(ax==='x'){L.add(P.plane(o.jamb,p,q,c0,c1,y1,-1),0,0,0,0,{z:o.z,big:'j',d:16});if(y0>.05)L.add(P.plane(o.jamb,p,q,c0,c1,y0,1),0,0,0,0,{z:o.z,big:'j',d:16})}else{L.add(P.plane(o.jamb,c0,c1,p,q,y1,-1),0,0,0,0,{z:o.z,big:'j',d:16});if(y0>.05)L.add(P.plane(o.jamb,c0,c1,p,q,y0,1),0,0,0,0,{z:o.z,big:'j',d:16})}}}
+// откосы проёма h=[a0,a1,y0,y1] между плоскостями c0..c1
+function reveal(L,ax,c0,c1,h,mt,z,o={}){const[p,q,y0,y1]=h,A=(f)=>L.add(f,0,0,0,0,{z,big:'j',d:18,c:o.c});if(ax==='x'){A(P.wall(mt,'z',p,c0,c1,y0,y1,1));A(P.wall(mt,'z',q,c0,c1,y0,y1,-1));A(P.plane(mt,p,q,c0,c1,y1,-1));if(y0>.05||o.floor)A(P.plane(o.floor||mt,p,q,c0,c1,y0,1))}else{A(P.wall(mt,'x',p,c0,c1,y0,y1,1));A(P.wall(mt,'x',q,c0,c1,y0,y1,-1));A(P.plane(mt,c0,c1,p,q,y1,-1));if(y0>.05||o.floor)A(P.plane(o.floor||mt,c0,c1,p,q,y0,1))}}
+module.exports={room,wallC,reveal};

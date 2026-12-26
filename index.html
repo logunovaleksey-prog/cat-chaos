@@ -11,14 +11,15 @@
 <title>Кошачий беспредел</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Rubik:ital,wght@0,400;0,600;0,800;0,900;1,900&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:ital,wght@0,400;0,600;0,800;0,900;1,900&display=swap" rel="stylesheet">
 <style>
+@font-face{font-family:CatPixel;src:url(assets/pixel.ttf) format("truetype");font-display:swap}
 html{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 body{margin:0}
 
 /* Layout: arcade-cabinet menu — big title, three "cartridges" in a row that stack on narrow screens */
 :root{--bg:#1a1320;--panel:#251b2c;--line:#423249;--fg:#f6ece0;--muted:#b8a6bd;--or:#f39a45;--ord:#7a3412;--y:#ffdb24;--teal:#7fcaa6;
- --font:'Rubik',system-ui,-apple-system,'Segoe UI',sans-serif;--pix:'Press Start 2P',ui-monospace,monospace;color-scheme:dark}
+ --font:'Rubik',system-ui,-apple-system,'Segoe UI',sans-serif;--pix:'CatPixel',ui-monospace,monospace;color-scheme:dark}
 html,body{background:var(--bg);color:var(--fg)}
 body{font-family:var(--font);min-height:100%;background:radial-gradient(1100px 520px at 50% -12%,#3a2436 0%,var(--bg) 62%) var(--bg);
  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:22px 36px}
@@ -34,11 +35,14 @@ h1{margin:0;font-weight:900;font-size:clamp(30px,6vw,58px);letter-spacing:-.01em
 .shot{position:relative;aspect-ratio:16/10;max-width:100%;overflow:hidden;background:#000}
 .shot img{width:100%;height:100%;object-fit:cover;display:block}
 .c-pix .shot img{image-rendering:pixelated}
+.shot img+img{position:absolute;inset:0;opacity:0;animation:sw 12s infinite}.shot img:nth-of-type(3){animation-delay:4s}
+@keyframes sw{0%,30%{opacity:0}34%,63%{opacity:1}67%,100%{opacity:0}}
+.cart:nth-child(2) img{animation-delay:-1.4s}.cart:nth-child(2) img:nth-of-type(3){animation-delay:2.6s}.cart:nth-child(3) img{animation-delay:-2.8s}.cart:nth-child(3) img:nth-of-type(3){animation-delay:1.2s}
 .tag{position:absolute;left:10px;top:10px;font:800 11px var(--font);letter-spacing:.08em;text-transform:uppercase;background:rgba(12,7,16,.75);color:var(--fg);padding:5px 9px;border-radius:999px}
 .body{display:flex;flex-direction:column;gap:8px;padding:14px 16px 16px;flex:1}
 .name{margin:0;font-size:24px;font-weight:900;line-height:1.1}
 .c-pix .name{font:400 17px/1.4 var(--pix);color:var(--y);text-shadow:2px 2px 0 #6d0000}
-.c-3d .name{font-style:italic;color:var(--teal)}
+.c-3d .name{color:var(--teal)}
 .desc{margin:0;color:var(--muted);font-size:14.5px;line-height:1.45;flex:1}
 .play{align-self:flex-start;font:800 15px var(--font);background:var(--or);color:#24110a;border-radius:999px;padding:9px 20px;box-shadow:0 3px 0 var(--ord)}
 .c-pix .play{font:400 11px var(--pix);background:var(--y);box-shadow:0 3px 0 #b69200;border-radius:4px;padding:10px 14px}
@@ -47,7 +51,7 @@ footer{text-align:center;color:var(--muted);font-size:13px}
 @media (max-width:760px){.grid{grid-template-columns:1fr}.cart{flex-direction:row}.shot{width:42%;flex:none;aspect-ratio:auto;min-height:150px}.body{padding:12px}}
 @media (max-width:440px){.cart{flex-direction:column}.shot{width:100%;aspect-ratio:16/10;min-height:0}}
 @media (max-height:520px) and (min-width:600px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.cart{flex-direction:column}.shot{width:100%;aspect-ratio:16/9}.desc{display:none}h1{font-size:30px}.wrap{gap:12px}body{padding-block:12px 16px}}
-@media (prefers-reduced-motion:reduce){.cart{transition:none}.cart:hover{transform:none}}
+@media (prefers-reduced-motion:reduce){.shot img+img{display:none}.cart{transition:none}.cart:hover{transform:none}}
 </style>
 </head>
 <body>
@@ -57,26 +61,26 @@ footer{text-align:center;color:var(--muted);font-size:13px}
     <p class="sub">Хозяева ушли, квартира твоя. Выбери, в какую версию играть.</p>
   </header>
   <main class="grid">
+    <a class="cart c-3d" href="3d.html">
+      <div class="shot"><img src="assets/3d.jpg" alt="Рыжий кот под неоновой вывеской «Рыба» на ночной крыше, трёхмерная версия" width="800" height="500"><img src="assets/3d2.jpg" alt="" loading=lazy width="800" height="500"><img src="assets/3d3.jpg" alt="" loading=lazy width="800" height="500"><span class="tag">5 глав</span></div>
+      <div class="body"><h2 class="name">3D</h2>
+        <p class="desc">Приключение одной ночи: квартира, дом Бублика, крыши, подвал и рынок. Живой свет, мокрый асфальт, шерсть, физика вещей, погони и лазание.</p>
+        <span class="play">Играть</span></div>
+    </a>
     <a class="cart c-cl" href="classic.html">
-      <div class="shot"><img src="assets/classic.jpg" alt="Детская комната с котом в обычной версии" width="640" height="400"><span class="tag">2 уровня</span></div>
+      <div class="shot"><img src="assets/classic.jpg" alt="Кот под ёлкой в обычной версии" width="800" height="500"><img src="assets/classic2.jpg" alt="" loading=lazy width="800" height="500"><img src="assets/classic3.jpg" alt="" loading=lazy width="800" height="500"><span class="tag">5 уровней</span></div>
       <div class="body"><h2 class="name">Обычная</h2>
-        <p class="desc">Рисованная квартира со светом и тенями. Квартира и дом с псом Бубликом, три кота, злые соседи с голосами.</p>
+        <p class="desc">Погром на время. Урони ёлку, пусти стеллажи домино, перегрызи тросы динозавра и не попадись сторожу с фонариком.</p>
         <span class="play">Играть</span></div>
     </a>
     <a class="cart c-pix" href="16bit.html">
-      <div class="shot"><img src="assets/16bit.jpg" alt="Гостиная в пиксельной 16-битной версии" width="640" height="400"><span class="tag">Как на Sega · 2 зоны</span></div>
+      <div class="shot"><img src="assets/16bit.jpg" alt="Кот на ночной крыше в пиксельной версии" width="800" height="500"><img src="assets/16bit2.jpg" alt="" loading=lazy width="800" height="500"><img src="assets/16bit3.jpg" alt="" loading=lazy width="800" height="500"><span class="tag">Как на Sega · 5 зон</span></div>
       <div class="body"><h2 class="name">16-БИТ</h2>
-        <p class="desc">Пиксельная игра в духе приставки: квартира и дом с псом Бубликом, 9 жизней, рыбки, коробки-укрытия и боссы Пылесосище и Злой Веник.</p>
+        <p class="desc">Пять зон и пять боссов: от Пылесосища до Капитана Краба. У каждого кота свой приём в прыжке.</p>
         <span class="play">ИГРАТЬ</span></div>
     </a>
-    <a class="cart c-3d" href="3d.html">
-      <div class="shot"><img src="assets/3d.jpg" alt="Трёхмерная гостиная с котом" width="640" height="400"><span class="tag">2 уровня</span></div>
-      <div class="body"><h2 class="name">3D</h2>
-        <p class="desc">Трёхмерная квартира и дом с псом Бубликом: бегай по мебели, сталкивай вещи, дери обои, прячься в коробке, катайся на робот-пылесосе.</p>
-        <span class="play">Играть</span></div>
-    </a>
   </main>
-  <footer>Управление: на компьютере клавиатура, на телефоне джойстик и кнопки на экране.</footer>
+  <footer>На компьютере клавиатура и мышь, на телефоне джойстик и кнопки. Прогресс сохраняется в браузере.</footer>
 </div>
 
 </body>
